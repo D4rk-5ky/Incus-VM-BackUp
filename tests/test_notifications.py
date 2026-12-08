@@ -9,7 +9,8 @@ from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app
 
 
 class Notifications(unittest.TestCase):
@@ -17,7 +18,7 @@ class Notifications(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.config_path = Path(__file__).with_name('config-example.toml')
+        self.config_path = support.NEUTRAL_CONFIG
         self.cfg = app.load_config(self.config_path)
         self.cfg['backup_directory'] = self.root
         self.cfg['logs_path'] = str(self.root / 'logs')

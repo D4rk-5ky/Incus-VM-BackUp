@@ -2,7 +2,17 @@
 
 This is a companion to the source code, not a substitute for reading it. The utility delegates disk backup/import to Incus rather than operating directly on ZFS or Btrfs.
 
-## Production functions in `incus_vm_backup.py`
+## Layout and launcher
+
+| File | What and why |
+| --- | --- |
+| `incus_vm_backup.py` | Launcher. Puts its own folder on the import path (also under `python3 -I`/`-P`), imports `install_signal_handlers` and `main` from `incus_vm_backup.app`, installs the signal handlers and exits with `main()`. A package folder takes precedence over a module of the same name, so `import incus_vm_backup` finds the package. |
+| `incus_vm_backup/__init__.py` | Package description listing the modules. |
+| `incus_vm_backup/__main__.py` | Same as the launcher for `python3 -m incus_vm_backup`. |
+| `config/example-config-vm.toml`, `config/example-config-container.toml` | Complete example configurations for a VM with a large custom volume and for a container with a host folder. |
+| `tests/` | Offline tests; `tests/support.py` sets up the import path and a neutral configuration. `tests/sandbox/` holds the optional real-service tests. |
+
+## Production functions in `incus_vm_backup/app.py`
 
 | Function / method | What it does | Why it exists |
 | --- | --- | --- |
@@ -65,7 +75,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 
 `restore(cfg, folder, args)` in detail (0.0.7): verifies the backup; builds a `Remap` from `--map-pool`/`--map-path`/`--map-listen` (unknown pools, paths or listen values are errors); refuses an existing target name; checks mapped pools (existence, optimized driver), networks, saved profiles with remapped devices, external devices (acknowledged ones pass), volumes in their mapped pools, and host folders (data: root, target new or empty, parent exists; settings only: folder exists and `--use-existing-folders`; never a folder used by another instance); checks PyYAML when remapping; prints the plan and saved extra files. With `--apply`: creates missing profiles (remapped), imports volumes into mapped pools, extracts host folder data, writes a remapped copy of the instance archive if needed (removed afterwards), imports the instance under the target name into the mapped root pool, clears MAC addresses for a new name, shifts host folder ownership from the saved UID/GID map to `volatile.idmap.next` of the restored container and verifies the folder owner, then checks profile order and stopped state and optionally starts it.
 
-## Host folder module `host_folders.py`
+## Host folder module `incus_vm_backup/host_folders.py`
 
 | Function / class | What it does | Why it exists |
 | --- | --- | --- |
@@ -83,7 +93,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 | `_translate(value, kind, old, new)` / `translate_owner(owner, old, new)` | Host ID under the old map to the host ID under the new map via the container-side ID; unchanged when outside the old map. | Ownership shifting and verification. |
 | `shift_tree(root, old, new)` | Re-owns all entries (no symlink following) and restores set-user/group-ID bits cleared by `chown`; inner `fix(path, info)` handles one entry; returns changed and unmapped counts. | A restored container can get a different UID/GID range. |
 
-## HA integration helpers in `incus_vm_backup.py`
+## HA integration helpers in `incus_vm_backup/app.py`
 
 | Function | What and why |
 | --- | --- |
@@ -95,7 +105,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 
 `main` starts the reporter after obtaining the original backup/restore lock, holds that lock through final reporting and resets the active reporter in `finally`. `_REPORTER` and `_REPORT_WARNING` are scoped to a run. `backup` counts config, stop check, export(s), original state and manifest commit; `restore` counts actual imports/profile and final checks; `verify` counts verified files, except during restore preflight.
 
-## Template module `mqtt_reporting.py`
+## Template module `incus_vm_backup/mqtt_reporting.py`
 
 | Function/method | What and why |
 | --- | --- |
@@ -125,7 +135,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 | --- | --- |
 | `--help`, `-h` | Global or subcommand usage; exits without operating on Incus. |
 | `--version` | Identifies exact running release without loading settings or Incus. |
-| `--config PATH` | Selects TOML; precedes subcommand; defaults to current directory `config.toml`, created by copying the distributed `config-example.toml`. |
+| `--config PATH` | Selects TOML; precedes subcommand; defaults to current directory `config.toml`, created by copying one of the examples in `config/`. |
 | `backup` | Full export using selected TOML settings. |
 | `verify FOLDER` | Offline integrity check; optional config for logs and notifications. |
 | `restore FOLDER` | Integrity and resource preflight only, with destination lock. |
@@ -143,11 +153,12 @@ This is a companion to the source code, not a substitute for reading it. The uti
 
 | Command / rule | Purpose |
 | --- | --- |
-| `cp -n config-example.toml config.toml` | Creates a private runtime config without overwriting an existing file. |
+| `cp -n config/example-config-vm.toml config.toml` | Creates a private runtime config (or from `example-config-container.toml`) without overwriting an existing file. |
 | `chmod 600 config.toml` | Restricts local config access to the owner. |
 | `nano config.toml` | Edits the private configuration rather than the public example. |
 | `config*` | Git ignore pattern for private config names at any depth. |
-| `!/config-example.toml` | Exception for the root public example only. |
+| `!/config/`, `/config/*`, `!/config/example-config-*.toml` | Keep `config/` itself visible, ignore every file in it, then allow only the two public examples. |
+| `oidctokens/` | Ignores the empty folder the `incus` client may create in its working directory. |
 | `git rm --cached -- config.toml` | Removes an already tracked config from the index without deleting the working file; does not remove earlier history. |
 | `git status` | Reviews staged and unstaged changes before committing. |
 
@@ -183,7 +194,7 @@ All Incus commands are prefixed by `incus --force-local --project default` so th
 
 ## Test functions and helpers
 
-### `test_mock.py` — `Workflow`
+### `tests/test_mock.py` — `Workflow`
 
 | Function | Purpose |
 | --- | --- |
@@ -198,7 +209,7 @@ All Incus commands are prefixed by `incus --force-local --project default` so th
 | `test_failed_export_restarts_vm` | Checks restart attempt and retained partial directory. |
 | `test_excluded_volume` | Ensures excluded volume reuse requires explicit acknowledgement. |
 
-### `test_notifications.py` — `Notifications`
+### `tests/test_notifications.py` — `Notifications`
 
 | Function | Purpose |
 | --- | --- |
@@ -216,7 +227,7 @@ All Incus commands are prefixed by `incus --force-local --project default` so th
 | `test_main_exit_codes_and_logs` | Checks CLI success/failure status, logging and nonfatal notification problems. |
 | `test_old_config_compatible` | Ensures older minimal TOML obtains disabled integration defaults. |
 
-### `test_cli.py` — `CLI`
+### `tests/test_cli.py` — `CLI`
 
 | Function | Purpose |
 | --- | --- |
@@ -231,10 +242,18 @@ All Incus commands are prefixed by `incus --force-local --project default` so th
 
 | `test_code_map_complete` | Parses every Python file (AST, including tests, sandbox tests and extension-less Python scripts) and every shell function, and requires each name to appear in backticks in this map. |
 
-Each test module's `__main__` entry calls `unittest.main()` for standalone test execution. `python3 -B -m unittest discover -v` runs all test modules without creating Python bytecode. These are offline tests, not a substitute for live disaster recovery exercises.
+Each test module's `__main__` entry calls `unittest.main()` for standalone test execution. `python3 -B -m unittest discover -s tests -v` (from the project folder) runs all test modules without creating Python bytecode.
+
+### `tests/support.py` — shared test setup
+
+| Name | Purpose |
+| --- | --- |
+| `ROOT`, `TESTS`, `SCRIPT`, `PACKAGE`, `EXAMPLES` | Project, tests folder, launcher, package folder and the two example configurations; the project and tests folders are put on the import path. |
+| `neutral_config_text()` | The VM example with neutral values (no `[devices]` entries, snapshots included, Incus default compression, stopped volume export), failing loudly if the example changes so the substitution no longer applies. |
+| `NEUTRAL_CONFIG` | That configuration written to a temporary folder (removed at exit), used by tests that need a configuration file. | These are offline tests, not a substitute for live disaster recovery exercises.
 
 
-### `test_ha_mqtt.py` — `HAReporting` and `HAWorkflow`
+### `tests/test_ha_mqtt.py` — `HAReporting` and `HAWorkflow`
 
 | Function | Purpose |
 | --- | --- |
@@ -253,7 +272,7 @@ Each test module's `__main__` entry calls `unittest.main()` for standalone test 
 | `test_actual_backup_stages` | Runs original mocked workflow with real reporter and verifies six stages and component results. |
 | `test_failed_export_reports_and_restarts` | Checks failed component and original VM restart safety. |
 
-### `test_review_fixes.py` — regression tests for the 0.0.6 review
+### `tests/test_review_fixes.py` — regression tests for the 0.0.6 review
 
 Tests marked *guard* pass on both 0.0.5 and 0.0.6 and protect behaviour that must not regress; all others fail on 0.0.5 and pass on 0.0.6.
 
@@ -295,9 +314,9 @@ Optional; see `tests/sandbox/README.md`. No `__init__.py`, so the normal `unitte
 
 | File / function | What and why |
 | --- | --- |
-| `setup.sh` | Refuses without the confirmation variable and root; checks tools and the Incus daemon; creates uniquely named, tagged resources (two loop-backed btrfs pools, an address-less managed bridge, profile, custom volume with random data, snapshots, busybox container as the "VM"), a loopback-only Mosquitto broker with a generated password and a sendmail wrapper; stdin is `/dev/null` because Incus create commands read a non-terminal stdin. `die` prints and exits; `write_state` writes `sandbox.json` (from arguments, never via shell-interpolated code) first, so teardown can find partial setups; `cleanup_on_error` tells the user to run teardown. |
+| `setup.sh` | Refuses without the confirmation variable and root; checks tools and the Incus daemon; creates uniquely named, tagged resources (two loop-backed btrfs pools, an address-less managed bridge, profile, custom volume with random data, snapshots, busybox container as the "VM"), a loopback-only Mosquitto broker with a generated password and a sendmail wrapper; stdin is `/dev/null` because Incus create commands read a non-terminal stdin; `incus` runs from a private temporary folder, then from the sandbox folder (the client may create `oidctokens/` in its working directory). `die` prints and exits; `write_state` writes `sandbox.json` (from arguments, never via shell-interpolated code) first, so teardown can find partial setups; `cleanup_on_error` tells the user to run teardown. |
 | `teardown.sh` | Removes only resources whose ownership it verifies (prefix plus ID tag; pool description plus Incus's own loop image as source; broker command line containing the sandbox configuration). Runs every step, retries busy resources, waits for the broker, reports leftovers with a nonzero status, and removes the sandbox folder only when nothing was left behind. The ZFS vdev check falls back to plain `zpool status` where `-P` is unsupported (zfs-fuse). `field` reads `sandbox.json`; `report` counts problems; `retry` retries a removal with back-off. |
-| `run-sandbox.sh` | One-command runner: setup, tests with the chosen interpreter, `teardown` always (EXIT trap). |
+| `run-sandbox.sh` | One-command runner: setup, tests with the chosen interpreter run from the sandbox folder, `teardown` always (EXIT trap). Teardown also runs `incus` from a private temporary folder. |
 | `shim/incus` | Execs the real `incus` unchanged except `list --format=json`, where sandbox-prefixed containers are reported as `virtual-machine` (no KVM). |
 | `sendmail-standin` | Accepts `-oi -t -f SENDER`, parses and validates the message with the `email` package and stores it with its envelope in the sandbox mail folder. |
 | `load_state()` | Reads the sandbox state file. |
@@ -314,7 +333,7 @@ Optional; see `tests/sandbox/README.md`. No `__init__.py`, so the normal `unitte
 | `Sandbox.make_quick_backup` | Small backup used by verify-based notification tests. |
 | `Sandbox.test_01_backup_verify_restore_roundtrip` … `test_12_long_run_heartbeat_resources` | See the coverage table in `tests/sandbox/README.md`. `test_12` writes a probe script whose `sample()` reads RSS, threads, descriptors and child processes from `/proc`. Each of `test_02_shared_volume_through_profile_refused`, `test_03_sigterm_during_stop_restarts_vm`, `test_04_sigterm_during_export_reports_server_backup`, `test_05_terminal_hangup_restarts_vm`, `test_06_broken_stdout_pipe_restarts_vm`, `test_07_latin1_locale_keeps_utf8_names`, `test_08_cron_like_run_with_all_notifications`, `test_09_cron_without_password_variable_explains`, `test_10_outside_failures_broker_down_and_silent`, `test_11_concurrent_backups_same_destination` restores the sandbox baseline. |
 
-### `test_folders.py` — 0.0.7 feature tests
+### `tests/test_folders.py` — 0.0.7 feature tests
 
 Feature tests for functionality new in 0.0.7 (they do not apply to 0.0.6). Tests that change file owners need root and are skipped otherwise.
 
@@ -343,7 +362,7 @@ Feature tests for functionality new in 0.0.7 (they do not apply to 0.0.6). Tests
 
 Sandbox additions in 0.0.7: `Sandbox.ct_status`; `test_13_guide_layout_container_host_folder_roundtrip` (unprivileged isolated-map container on a `dir` pool, btrfs host-folder datastore, proxy; snapshot copy after restart; restore copy with `--name`, `--map-pool`, `--map-path`, `--map-listen`; shifted owners; the copy starts and its `backup` user (34) reads and writes; new MAC); `test_14_zfs_host_folder_snapshot` (with `INCUS_VM_BACKUP_SANDBOX_ZFS=1`: ZFS snapshot created and removed; on zfs-fuse, which has no `.zfs` folder, the stopped-copy fallback); `test_15_vm_volume_restore_copy_into_other_pool` (VM with a custom volume restored as a copy with the volume in another pool). `setup.sh` also creates the guide-like container, two `dir` pools, a second btrfs pool, a loop-mounted btrfs filesystem for host folders and optionally a zfs-fuse pool; `teardown.sh` unmounts only its own image and destroys only its own ZFS pool.
 
-### `test_volume_copy.py` — 0.0.8 feature tests
+### `tests/test_volume_copy.py` — 0.0.8 feature tests
 
 | Function / class | Purpose |
 | --- | --- |

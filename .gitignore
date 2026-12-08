@@ -1,6 +1,11 @@
-# Private configuration files and directories (at any depth).
+# Private configuration files (at any depth), also real configurations inside config/.
 config*
-!/config-example.toml
+!/config/
+/config/*
+!/config/example-config-*.toml
+
+# Folder the incus client may create in its working directory.
+oidctokens/
 
 # Python bytecode and caches.
 __pycache__/

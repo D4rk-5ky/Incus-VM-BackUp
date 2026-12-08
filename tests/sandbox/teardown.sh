@@ -14,6 +14,11 @@ if [ -z "$state" ] || [ ! -f "$state" ]; then
     exit 2
 fi
 [ "$(id -u)" -eq 0 ] || { printf 'teardown must run as root\n' >&2; exit 2; }
+state=$(realpath -- "$state")
+# Run incus from a private folder: the client may create files (oidctokens/) in its working directory.
+scratch=$(mktemp -d) || exit 2
+trap 'cd / && rm -rf -- "$scratch"' EXIT
+cd -- "$scratch" || exit 2
 
 field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$state" "$1"; }
 sandbox_id=$(field id) || exit 2

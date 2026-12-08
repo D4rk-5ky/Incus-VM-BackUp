@@ -26,10 +26,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app
 
-ROOT = Path(__file__).resolve().parent
-SCRIPT = ROOT / 'incus_vm_backup.py'
+ROOT = support.ROOT
+SCRIPT = support.SCRIPT
 LATIN1_LOCALE = 'da_DK.ISO-8859-1'
 
 FAKE_INCUS = r'''
@@ -396,7 +397,7 @@ class SharedVolumes(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.cfg = app.load_config(ROOT / 'config-example.toml')
+        self.cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.cfg['backup_directory'] = Path(self.tmp.name)
         self.vm = {'name': 'pbs-vm', 'status': 'Stopped', 'type': 'virtual-machine', 'profiles': ['default', 'data'],
                    'expanded_devices': {'root': {'type': 'disk', 'path': '/', 'pool': 'incus'},
@@ -507,7 +508,7 @@ class TextEncoding(unittest.TestCase):
             request = json.dumps({'broker': {'host': 'localhost', 'port': 1883, 'username': '', 'password': '', 'tls': False},
                                   'messages': [['t/x', {'name': 'Sikkerhedskopi æøå'}, False]], 'completion_topic': 't/c'},
                                  ensure_ascii=False)
-            result = subprocess.run([sys.executable, '-B', str(ROOT / 'mqtt_reporting.py'), '--mqtt-reporting-worker'],
+            result = subprocess.run([sys.executable, '-B', str(support.PACKAGE / 'mqtt_reporting.py'), '--mqtt-reporting-worker'],
                                     input=request.encode('utf-8'), capture_output=True, timeout=20,
                                     env={'LC_ALL': LATIN1_LOCALE, 'PYTHONPATH': temp, 'PATH': '/usr/bin:/bin'})
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -519,7 +520,7 @@ class NotificationMessages(unittest.TestCase):
     """Our own notification errors must say what is wrong, not only the exception type."""
 
     def setUp(self):
-        self.cfg = app.load_config(ROOT / 'config-example.toml')
+        self.cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.cfg['mqtt'].update(enabled=True, username='backup', password_env='EXAMPLE_MQTT_PASSWORD')
 
     def warning(self):

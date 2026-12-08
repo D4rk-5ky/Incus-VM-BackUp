@@ -2,7 +2,7 @@
 
 Optional end-to-end tests that run `incus_vm_backup.py` against **real services**: a real Incus daemon, a real Mosquitto broker with password authentication, and a sendmail stand-in. They change the host (Incus pools, a bridge, a profile, instances, a broker process), so run them **only on a disposable VM or container**, as root.
 
-This folder deliberately has no `__init__.py`: `python3 -B -m unittest discover` in the project root (the normal offline suite) does not collect it, and `test_sandbox.py` skips itself unless `INCUS_VM_BACKUP_SANDBOX=1` and a sandbox state file are set.
+This folder deliberately has no `__init__.py`: `python3 -B -m unittest discover -s tests` in the project folder (the normal offline suite) does not collect it, and `test_sandbox.py` skips itself unless `INCUS_VM_BACKUP_SANDBOX=1` and a sandbox state file are set.
 
 ## Run
 
@@ -13,7 +13,7 @@ sudo INCUS_VM_BACKUP_SANDBOX_CONFIRM=I-understand-this-host-is-disposable \
     tests/sandbox/run-sandbox.sh [/path/to/python]
 ```
 
-The optional Python argument selects the interpreter, for example a virtual environment with a specific Paho MQTT version. `run-sandbox.sh` runs `setup.sh`, the tests, and always `teardown.sh`.
+The optional Python argument selects the interpreter, for example a virtual environment with a specific Paho MQTT version. `run-sandbox.sh` runs `setup.sh`, the tests, and always `teardown.sh`. Setup and teardown run `incus` from a private temporary folder and the tests run from the sandbox folder, so files the `incus` client may create in its working directory (an empty `oidctokens/`) never land in the project.
 
 Environment variables:
 

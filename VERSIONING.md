@@ -1,6 +1,18 @@
 # Versioning and change history
 
-Current version: **0.0.8**. Each created release increments by 0.0.1; 0.0.99 rolls over to 0.1.0. Keep release names, script version, README and TOML header synchronized. See `PROJECT_RULES.md` for the complete release workflow.
+Current version: **0.0.9**. Each created release increments by 0.0.1; 0.0.99 rolls over to 0.1.0. Keep release names, script version, README and TOML header synchronized. See `PROJECT_RULES.md` for the complete release workflow.
+
+## 0.0.9 — 2026-12-08
+
+Project layout reorganized as requested; behaviour unchanged.
+
+- Modules moved into the `incus_vm_backup/` package: `app.py` (formerly the contents of `incus_vm_backup.py`), `host_folders.py`, `mqtt_reporting.py`, plus `__init__.py` and `__main__.py` (`python3 -m incus_vm_backup`).
+- `incus_vm_backup.py` is now a small launcher; commands, options, exit codes and the default `config.toml` are unchanged. The launcher also works under `python3 -I`/`-P` (safe path), which previously failed to import the MQTT module.
+- `config-example.toml` replaced by two complete examples in `config/`: `example-config-vm.toml` (VM with a large custom block volume, `volume_copy = "snapshot"`, `compression = "none"`, proxy listed as `"config"`) and `example-config-container.toml` (container on a `dir` pool with a host-folder datastore saved as `"data"`, proxy `"config"`). Both list every option; example names (`example-vm`, `example-ct`) replace the previous `pbs-vm` in the examples.
+- Tests moved to `tests/` (run `python3 -B -m unittest discover -s tests`); new `tests/support.py` sets up the import path and a neutral test configuration; `test_cli.py` checks both examples and the new ignore rules.
+- `.gitignore`: real configurations inside `config/` are ignored, the two examples allowed; `oidctokens/` ignored.
+- Observation documented: the `incus` client (Incus 6.0.0) can create an empty `oidctokens/` folder in its working directory. The sandbox runner now runs its tests from the sandbox folder.
+- README (project layout, setup from the examples, test command), code map, project rules and sandbox README updated.
 
 ## 0.0.8 — 2026-12-08
 

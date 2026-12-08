@@ -4,16 +4,17 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import incus_vm_backup as app
-from mqtt_reporting import MQTTReporter
+import support
+from incus_vm_backup import app
+from incus_vm_backup.mqtt_reporting import MQTTReporter
 import test_mock
 
-ROOT = Path(__file__).resolve().parent
+ROOT = support.ROOT
 
 
 class HAReporting(unittest.TestCase):
     def setUp(self):
-        self.cfg = app.load_config(ROOT / 'config-example.toml')
+        self.cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.cfg['mqtt'].update(MQTT_JSON_Status=True, LiveMQTTEnabled=True, SendMQTTOnSuccess=True)
         self.messages = []
 
@@ -25,7 +26,7 @@ class HAReporting(unittest.TestCase):
         return True
 
     def test_defaults_and_legacy(self):
-        cfg = app.load_config(ROOT / 'config-example.toml')
+        cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.assertIsNone(app.ha_reporter(cfg, ROOT / 'config.toml', 'backup'))
         cfg['mqtt']['enabled'] = True
         self.assertIsNone(app.ha_reporter(cfg, ROOT / 'config.toml', 'backup'))

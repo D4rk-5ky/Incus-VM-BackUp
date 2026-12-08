@@ -14,7 +14,8 @@ import time
 import unittest
 from pathlib import Path
 
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app
 from test_review_fixes import FakeIncus, base_state
 
 try:

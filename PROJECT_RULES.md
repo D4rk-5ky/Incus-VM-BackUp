@@ -11,7 +11,8 @@ Apply these rules to every future change, including documentation-only releases.
 - Update `README.md` for the current app behavior only: usage, commands, flags, configuration, limitations and the supplied disclaimers. Do not put old version history there.
 - Update `commented_code_map.md` to explain each function, method and command, including what it does and why.
 - Update `VERSIONING.md` with every created version and all code changes. Preserve earlier entries.
-- Keep `config-example.toml` updated with all available options and free of private credentials. Distribute only this example; the runtime default remains `config.toml`. Keep `.gitignore` rules ignoring `config*` except the root `/config-example.toml`. Do not include private config files in releases.
+- Keep `config/example-config-vm.toml` and `config/example-config-container.toml` updated with all available options and free of private credentials. Distribute only these examples; the runtime default remains `config.toml`. Keep `.gitignore` rules ignoring `config*` and every file in `config/` except the two examples. Do not include private config files in releases.
+- Layout: launcher `incus_vm_backup.py`, modules in the `incus_vm_backup/` package, examples in `config/`, tests in `tests/` (run with `python3 -B -m unittest discover -s tests`), real-service tests in `tests/sandbox/`.
 - Describe every flag and command using `--help`. Expose the version using `--version`.
 - Preserve both user-supplied disclaimer sections in the README; adapt project names and links only as needed. Do not invent repository links.
 - Package the full project into a clean versioned ZIP, including all required original files and all new project files.

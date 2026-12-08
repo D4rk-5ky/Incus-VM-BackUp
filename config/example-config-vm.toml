@@ -1,0 +1,92 @@
+# Incus VM Backup 0.0.9 — example for a VIRTUAL MACHINE (local Incus server, default project).
+# Layout: VM "example-vm" with its root disk on one ZFS pool, a large custom block volume
+# (device "data-disk") on a second ZFS pool, and a proxy device "web" that forwards a host
+# port to the VM's web interface. See config/example-config-container.toml for a container.
+# Copy to config.toml before editing (chmod 600); keep this example free of real credentials.
+# Every supported option is listed with its purpose; README.md explains each one in detail.
+vm = "example-vm" # Existing VM or container name; also required to match on restore (see restore --name).
+# Create on independently mounted storage; verify mount before running.
+backup_directory = "/mnt/backup/incus"
+# true: native ZFS/Btrfs export (only written blocks of block volumes); restore requires the same driver.
+optimized_storage = true
+# Include the instance's and custom volumes' Incus snapshots (incus snapshot / snapshots.schedule).
+# Snapshots made directly with zfs/sanoid are never included. Optimized: changes between snapshots only;
+# portable (optimized_storage=false, required for dir pools): one full copy per snapshot.
+# false (recommended for scheduled backups) keeps each backup to the current state.
+include_snapshots = false
+# true: export attached custom volumes (the data disk). false: record configuration only and recover
+# volume contents independently. [devices] overrides this per device.
+include_custom_volumes = true
+# true: allow external devices, but do not export their data. Listing a device in [devices] is enough.
+allow_external_devices = false
+# Guest graceful shutdown timeout in seconds.
+shutdown_timeout = 300
+# true: start the restored instance after successful import and checks.
+start_after_restore = false
+# Empty disables disk logs; otherwise absolute directory for .log and .err.
+logs_path = ""
+# Example: logs_path = "/var/log/incus-vm-backup"
+# Custom volumes saved with data: "snapshot" takes an Incus volume snapshot while the VM is stopped,
+# starts the VM, then exports a temporary copy of that snapshot while it runs (ZFS/btrfs pools and
+# include_snapshots = false only; otherwise "stopped" is used and the reason printed). The temporary
+# snapshot and copy are always removed. "stopped" (default) exports while the VM is stopped.
+volume_copy = "snapshot"
+# Compression of Incus exports: "" uses the Incus server default (backups.compression_algorithm,
+# normally gzip); "none" for no compression (fastest; good for already-compressed data such as a
+# backup server's datastore); or a compressor installed on the Incus host, e.g. "zstd" or "zstd -T0".
+compression = "none"
+# Host folders saved with "data" in [devices] (none in this layout): "snapshot" (default) or "stopped".
+host_folder_copy = "snapshot"
+# Extra host files saved for reference (not restored automatically).
+extra_files = []
+# Example: extra_files = ["/etc/subuid", "/etc/subgid"]
+
+[devices]
+# Per attached device (Incus device name): "data" saves its contents, "config" records its settings only.
+# Custom volumes not listed follow include_custom_volumes. Host folders and other external devices
+# (proxy, passthrough) not listed are refused unless allow_external_devices = true.
+web = "config"          # proxy device: record its settings
+# data-disk = "config"  # alternative: record only the volume's settings (its data backed up elsewhere)
+
+[postfix]
+enabled = false # Enable local mail submission.
+send_on_successful = false # If enabled: failures always attempted; success optional.
+sendmail_path = "/usr/sbin/sendmail" # Absolute path to local sendmail executable.
+sender = "root@localhost" # Envelope and message sender.
+recipients = ["you@example.com"] # One or more addresses when enabled.
+timeout = 30 # Mail submission timeout in seconds.
+
+[mqtt]
+enabled = false # Requires optional Paho MQTT 2.x when enabled.
+send_on_successful = false # If enabled: failures always attempted; success optional.
+host = "localhost" # MQTT broker hostname or IP address.
+port = 1883 # Typically 1883 for plain MQTT or 8883 for TLS.
+topic = "incus/vm-backup/status" # JSON event publish topic, no wildcards.
+username = "" # Empty for anonymous broker access.
+password = "" # Prefer password_env instead of storing credentials here.
+password_env = "" # Name of environment variable containing password; mutually exclusive with password.
+tls = false # Enable TLS and server certificate verification.
+ca_file = "" # Optional trusted CA file; empty uses system trust; requires TLS.
+qos = 1 # MQTT QoS 0, 1 or 2.
+retain = false # Whether broker retains last event on the topic.
+timeout = 15 # Connection/publication timeout in seconds (per wait).
+
+# Home Assistant template integration (independent of legacy MQTT above).
+# Use only HA completion if your automation expects typed success/failure JSON.
+broker_address = "localhost"
+broker_port = 1883
+mqtt_username = ""
+mqtt_password = "" # Keep private; TLS recommended for untrusted networks.
+MQTTTLS = false # Verified TLS using system CA trust; normally port 8883.
+MQTT_JSON_Status = false # Final typed JSON for HA automation.
+mqtt_json_topic = "homeassistant/Incus-VM-Backup/example-vm/status"
+SendMQTTOnSuccess = false # Failures always attempted when completion enabled.
+LiveMQTTEnabled = false # Independent live preview; heartbeat and terminal result.
+LiveMQTTDiscovery = true # Publish retained HA discovery sensor definitions.
+LiveBackupName = "" # Empty uses vm; restore/verify add an operation suffix.
+LiveManufacturer = "Incus VM Backup" # Must match included dashboard.
+LiveHeartbeatSeconds = 60 # Seconds between live heartbeats (>=1).
+LiveNotifyStart = false # Optional events topic, not completion reports.
+LiveNotifySuccess = true
+LiveNotifyFailure = true
+LiveDeviceID = "" # Empty derives stable host/job/config-path ID; explicit ID is backup identity.

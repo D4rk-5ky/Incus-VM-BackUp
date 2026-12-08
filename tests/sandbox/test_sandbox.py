@@ -485,7 +485,7 @@ class Sandbox(unittest.TestCase):
         probe.write_text(f'''
 import json, os, sys, time
 sys.path.insert(0, {str(PROJECT)!r})
-from mqtt_reporting import MQTTReporter
+from incus_vm_backup.mqtt_reporting import MQTTReporter
 def sample():
     status = dict(line.split(':', 1) for line in open('/proc/self/status') if ':' in line)
     children = 0

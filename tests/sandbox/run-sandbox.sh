@@ -12,6 +12,8 @@ state=$("$here/setup.sh") || exit 1
 teardown() { "$here/teardown.sh" "$state"; }
 trap teardown EXIT
 
-cd -- "$here" || exit 2
+# Run from the sandbox folder: the incus client may create files (oidctokens/) in its working directory.
+work=$(dirname -- "$state")
+cd -- "$work" || exit 2
 INCUS_VM_BACKUP_SANDBOX=1 INCUS_VM_BACKUP_SANDBOX_STATE="$state" \
-    "$python" -B -m unittest -v test_sandbox
+    "$python" -B "$here/test_sandbox.py" -v

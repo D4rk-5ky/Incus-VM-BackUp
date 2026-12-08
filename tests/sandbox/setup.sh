@@ -19,13 +19,16 @@ set -o pipefail
 # Incus create commands read YAML from a non-terminal stdin; never let them wait on ours.
 exec </dev/null
 
-die() { printf 'sandbox setup: %s\n' "$*" >&2; exit 1; }
+die() { printf 'sandbox setup: %s\n' "$*" >&2; [ -n "${scratch:-}" ] && rm -rf -- "$scratch"; exit 1; }
 
 [ "${INCUS_VM_BACKUP_SANDBOX_CONFIRM:-}" = "I-understand-this-host-is-disposable" ] ||
     die "refusing to run: set INCUS_VM_BACKUP_SANDBOX_CONFIRM=I-understand-this-host-is-disposable on a disposable host"
 [ "$(id -u)" -eq 0 ] || die "must run as root (creates Incus pools and a broker)"
-
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || die "cannot locate script directory"
+# Run incus from a private folder: the client may create files (oidctokens/) in its working directory.
+scratch=$(mktemp -d) || die "cannot create a temporary folder"
+cd -- "$scratch" || die "cannot enter $scratch"
+
 real_incus=$(command -v incus) || die "incus not found"
 for tool in mosquitto mosquitto_sub python3; do
     command -v "$tool" >/dev/null || die "$tool not found"
@@ -40,6 +43,8 @@ fi
 sandbox_id="ivb$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 work="/var/tmp/incus-vm-backup-sandbox-${sandbox_id}"
 mkdir -m 700 "$work" || die "cannot create $work"
+cd -- "$work" || die "cannot enter $work"
+rm -rf -- "$scratch"
 # Traverse-only: an unprivileged container's root must reach the dir pools below; secrets stay 0700/0600.
 chmod 0711 "$work"
 tag="incus-vm-backup sandbox ${sandbox_id}"

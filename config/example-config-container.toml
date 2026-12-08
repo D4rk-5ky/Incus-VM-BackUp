@@ -1,52 +1,48 @@
-# Incus VM Backup 0.0.8 — local server, default project; VMs and containers
-# Copy to config.toml before editing; keep this example free of real credentials.
-# Use chmod 600 config.toml to protect settings/credentials.
-vm = "pbs-vm" # Existing VM or container name; also required to match on restore.
-# Create on independently mounted storage; verify mount before running.
+# Incus VM Backup 0.0.9 — example for a CONTAINER (local Incus server, default project).
+# Layout: unprivileged container "example-ct" (isolated UID/GID range) on a "dir" storage pool,
+# a datastore folder on the host bind-mounted into it (disk device "backup-data" whose source is a
+# host directory), and a proxy device "web" for its web interface.
+# See config/example-config-vm.toml for a virtual machine.
+# Copy to config.toml before editing (chmod 600); keep this example free of real credentials.
+# Every supported option is listed with its purpose; README.md explains each one in detail.
+vm = "example-ct" # Existing VM or container name; also required to match on restore (see restore --name).
+# Create on independently mounted storage; verify mount before running. Must not overlap host folders.
 backup_directory = "/mnt/backup/incus"
-# true: native ZFS/Btrfs export; restore requires matching driver.
-optimized_storage = true
-# Include the instance's and custom volumes' Incus snapshots (incus snapshot / snapshots.schedule).
-# Snapshots made directly with zfs/sanoid are never included. Optimized: changes between snapshots only;
-# portable (optimized_storage=false, required for dir pools): one full copy per snapshot.
-include_snapshots = true
-# WARNING: large attached custom volumes are exported in full if true (time, space, downtime).
-# false: record configuration only; independently recover volume contents. [devices] overrides per device.
+# false: portable export; required because the container is on a dir pool (true needs ZFS/btrfs).
+optimized_storage = false
+# Include the instance's and custom volumes' Incus snapshots. Portable exports store one full copy per
+# snapshot; false (recommended for scheduled backups) keeps each backup to the current state.
+include_snapshots = false
+# Attached Incus custom volumes (none in this layout): true exports them, false records settings only.
 include_custom_volumes = true
-# true: allow external devices, but do not export their data.
+# true: allow external devices, but do not export their data. Listing a device in [devices] is enough.
 allow_external_devices = false
 # Guest graceful shutdown timeout in seconds.
-shutdown_timeout = 300
-# true: start restored VM after successful import and checks.
+shutdown_timeout = 120
+# true: start the restored instance after successful import and checks.
 start_after_restore = false
 # Empty disables disk logs; otherwise absolute directory for .log and .err.
 logs_path = ""
 # Example: logs_path = "/var/log/incus-vm-backup"
-# Host folders saved with "data" in [devices]: "snapshot" stops the instance only while a ZFS/btrfs
-# snapshot is taken and copies from it after restart (falls back to "stopped" when not possible);
-# "stopped" copies while the instance is stopped. Copying host folder data requires root.
+# Host folders saved with "data" in [devices]: "snapshot" stops the container only while a ZFS/btrfs
+# snapshot of the folder is taken and copies from it after the restart (falls back to "stopped" when not
+# possible, printing why); "stopped" copies while the container is stopped. Requires root.
 host_folder_copy = "snapshot"
-# Custom volumes saved with data: "stopped" (default, as in earlier releases) exports them while the
-# instance is stopped. "snapshot" takes an Incus volume snapshot while stopped, starts the instance,
-# then exports a temporary copy of that snapshot while it runs (ZFS/btrfs pools and
-# include_snapshots = false only; otherwise "stopped" is used and the reason printed).
-# Temporary snapshot and copy are always removed. Recommended for large volumes.
+# Custom volumes saved with data (none in this layout): "stopped" (default) or "snapshot".
 volume_copy = "stopped"
-# Compression of Incus exports: "" uses the Incus server default (backups.compression_algorithm,
-# normally gzip); "none" for no compression (fastest; good for already-compressed data such as a
-# PBS datastore); or a compressor installed on the Incus host, e.g. "zstd" or "zstd -T0".
-compression = ""
-# Extra host files saved for reference (not restored automatically), e.g. a systemd unit.
+# Compression of Incus exports: "" (Incus server default, normally gzip), "none", or e.g. "zstd".
+compression = "none"
+# Extra host files saved for reference (not restored automatically), e.g. a systemd unit that starts
+# the container and the subordinate ID ranges.
 extra_files = []
 # Example: extra_files = ["/etc/systemd/system/example-ct.service", "/etc/subuid", "/etc/subgid"]
 
 [devices]
 # Per attached device (Incus device name): "data" saves its contents, "config" records its settings only.
-# Custom volumes not listed follow include_custom_volumes. Host folders (disk devices with a host path
-# as source) and other external devices (proxy, passthrough) not listed are refused unless
-# allow_external_devices = true. Listing a device here acknowledges it. Examples:
-# datastore = "data"   # host folder or custom volume: save the contents
-# web = "config"       # proxy device: record its settings
+# Host folders and other external devices (proxy, passthrough) not listed are refused unless
+# allow_external_devices = true.
+backup-data = "data"    # host folder: tar archive of the datastore; or "config" to record settings only
+web = "config"          # proxy device: record its settings
 
 [postfix]
 enabled = false # Enable local mail submission.
@@ -79,7 +75,7 @@ mqtt_username = ""
 mqtt_password = "" # Keep private; TLS recommended for untrusted networks.
 MQTTTLS = false # Verified TLS using system CA trust; normally port 8883.
 MQTT_JSON_Status = false # Final typed JSON for HA automation.
-mqtt_json_topic = "homeassistant/Incus-VM-Backup/pbs-vm/status"
+mqtt_json_topic = "homeassistant/Incus-VM-Backup/example-ct/status"
 SendMQTTOnSuccess = false # Failures always attempted when completion enabled.
 LiveMQTTEnabled = false # Independent live preview; heartbeat and terminal result.
 LiveMQTTDiscovery = true # Publish retained HA discovery sensor definitions.

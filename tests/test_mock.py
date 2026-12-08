@@ -7,14 +7,15 @@ from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app
 
 
 class Workflow(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.cfg = app.load_config(Path(__file__).with_name('config-example.toml'))
+        self.cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.cfg['backup_directory'] = self.root
         self.vm = {'name': 'pbs-vm', 'status': 'Running', 'type': 'virtual-machine', 'profiles': ['default'], 'expanded_devices': {'root': {'type': 'disk', 'path': '/', 'pool': 'incus'}, 'data': {'type': 'disk', 'pool': 'pbs-data-pool', 'source': 'pbs-data'}, 'eth0': {'type': 'nic', 'network': 'incusbr0'}}}
         self.pools = [{'name': x, 'driver': 'zfs', 'config': {}} for x in ['incus', 'pbs-data-pool']]

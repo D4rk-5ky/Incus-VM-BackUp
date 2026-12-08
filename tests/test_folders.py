@@ -18,11 +18,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import host_folders
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app, host_folders
 from test_review_fixes import FakeIncus, base_state
 
-ROOT = Path(__file__).resolve().parent
+ROOT = support.ROOT
 IS_ROOT = os.geteuid() == 0
 try:
     import yaml  # noqa: F401
@@ -123,7 +123,7 @@ class DeviceChoices(unittest.TestCase):
         self.base = Path(self.tmp.name)
         (self.base / 'backups').mkdir()
         (self.base / 'datastore').mkdir()
-        self.cfg = app.load_config(ROOT / 'config-example.toml')
+        self.cfg = app.load_config(support.NEUTRAL_CONFIG)
         self.cfg['backup_directory'] = self.base / 'backups'
         self.item = {'name': 'example-ct', 'status': 'Stopped', 'type': 'container', 'profiles': [], 'config': {},
                      'expanded_devices': {'root': {'type': 'disk', 'path': '/', 'pool': 'sys'},

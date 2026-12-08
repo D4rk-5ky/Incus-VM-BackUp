@@ -6,9 +6,10 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
-import incus_vm_backup as app
+import support
+from incus_vm_backup import app
 
-ROOT = Path(__file__).resolve().parent
+ROOT = support.ROOT
 
 
 class CLI(unittest.TestCase):
@@ -71,7 +72,11 @@ class CLI(unittest.TestCase):
             for path, ignored in [('config.toml', True), ('config-pbs.toml', True),
                                   ('config-secret.json', True), ('nested/config.toml', True),
                                   ('nested/config-example.toml', True), ('config/private.txt', True),
-                                  ('config-example.toml', False), ('README.md', False),
+                                  ('config/config.toml', True), ('config/config-pbs.toml', True),
+                                  ('config/example-config-vm.toml', False), ('config/example-config-container.toml', False),
+                                  ('incus_vm_backup/app.py', False), ('incus_vm_backup/__init__.py', False),
+                                  ('tests/test_cli.py', False), ('tests/support.py', False), ('oidctokens/local.json', True),
+                                  ('README.md', False),
                                   ('__pycache__/app.pyc', True), ('.env', True), ('logs/run.log', True),
                                   ('logs/run.err', True), ('.incus-vm-backup.lock', True), ('.venv/bin/python', True),
                                   ('incus-vm-backup-0.0.6.zip', True), ('vm-1.partial/instance.tar.gz', True),
@@ -86,18 +91,26 @@ class CLI(unittest.TestCase):
                     self.assertEqual(result.returncode, 0 if ignored else 1)
 
     def test_config_complete(self):
-        example = tomllib.loads((ROOT / 'config-example.toml').read_text())
+        """Each example lists every supported option, keeps notifications off and loads cleanly."""
         with tempfile.TemporaryDirectory() as temp:
             minimal = Path(temp) / 'config.toml'
             minimal.write_text('vm="test-vm"\nbackup_directory="/tmp"\n')
             effective = app.load_config(minimal)
-        self.assertEqual(set(example), set(effective))
-        for section in ('postfix', 'mqtt'):
-            self.assertEqual(set(example[section]), set(effective[section]))
-            self.assertFalse(example[section]['enabled'])
-            self.assertFalse(example[section]['send_on_successful'])
-        self.assertEqual(example['logs_path'], '')
-        app.load_config(ROOT / 'config-example.toml')
+        self.assertEqual(sorted(p.name for p in (ROOT / 'config').iterdir()),
+                         ['example-config-container.toml', 'example-config-vm.toml'])
+        for kind, path in support.EXAMPLES.items():
+            with self.subTest(example=kind):
+                example = tomllib.loads(path.read_text())
+                self.assertEqual(set(example), set(effective))
+                for section in ('postfix', 'mqtt'):
+                    self.assertEqual(set(example[section]), set(effective[section]))
+                    self.assertFalse(example[section]['enabled'])
+                    self.assertFalse(example[section]['send_on_successful'])
+                self.assertEqual(example['logs_path'], '')
+                loaded = app.load_config(path)
+                self.assertEqual(loaded['vm'], f'example-{"ct" if kind == "container" else "vm"}')
+        self.assertEqual(tomllib.loads(support.EXAMPLES['container'].read_text())['devices'],
+                         {'backup-data': 'data', 'web': 'config'})
 
     def test_code_map_complete(self):
         """Every Python function/class and shell function, tests and sandbox included, is in the code map."""

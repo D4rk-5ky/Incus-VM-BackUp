@@ -1,36 +1,54 @@
-# Incus VM Backup 0.0.8
+# Incus VM Backup 0.0.9
 
 A standalone Python 3.11+ utility for a single local Incus virtual machine **or container** in the `default` project. Uses the official Incus export/import CLI, including separate exports of attached custom volumes, and can also save host folders that are bind-mounted into the instance (for example a backup datastore). No third-party Python packages are required for backup, verify, plain restore, logging or Postfix; a restore that remaps pools, paths or proxy addresses needs PyYAML. Optional MQTT requires Paho MQTT 2.x. Run with a user authorized to manage Incus. The backup includes sensitive configuration and data; protect the backup storage and do not publish it.
 
 ## Requirements and tested versions
 
-- Linux host with a single, non-clustered local Incus server. Incus 6.0.x LTS is the target. Release 0.0.8 was exercised against a real Incus 6.0.0 daemon; the Incus 6.0.5 source was checked for the flags, output and behaviours this utility relies on.
+- Linux host with a single, non-clustered local Incus server. Incus 6.0.x LTS is the target. Release 0.0.9 was exercised against a real Incus 6.0.0 daemon; the Incus 6.0.5 source was checked for the flags, output and behaviours this utility relies on.
 - Host folders (`[devices]` with `"data"`): run as root; GNU `tar`; `zfs` or `btrfs` commands for the snapshot method.
 - Restores with `--map-pool`, `--map-path` or `--map-listen`: PyYAML (`sudo apt install python3-yaml`, installed by default on Ubuntu Server).
 - Python 3.11 or newer, standard library only for backup, restore, verify, logs and mail. Automated tests ran on Python 3.11, 3.12 and 3.13.
 - Optional: Paho MQTT. Legacy MQTT requires 2.x; tested with 2.0.0, 2.1.0 (the Ubuntu 26.04 package) and 2.2.0. The Home Assistant reporting worker was also checked with 1.6.1.
 - Optional: a local Sendmail-compatible mail transport such as Postfix.
 
+## Project layout
+
+```text
+incus_vm_backup.py            launcher: python3 incus_vm_backup.py ... (also: python3 -m incus_vm_backup ...)
+incus_vm_backup/              the application package
+    app.py                    command line, configuration, backup, verify, restore
+    host_folders.py           host folder snapshots, archives, UID/GID shifting
+    mqtt_reporting.py         Home Assistant MQTT reporting (also run as a worker process)
+config/
+    example-config-vm.toml        example: virtual machine with a large data volume
+    example-config-container.toml example: container with a bind-mounted host folder
+tests/                        offline test suite (python3 -B -m unittest discover -s tests)
+    sandbox/                  optional real-service tests (disposable hosts only)
+*.yaml, *.json                Home Assistant automation, card and payload examples
+```
+
+Keep the launcher and the `incus_vm_backup/` folder together; copy the whole project folder when installing or upgrading.
+
 ## Setup
 
 1. Extract the ZIP and enter the directory.
-2. Create a private `config.toml` from the distributed `config-example.toml` (see commands below), then edit `config.toml`. Set `vm` and `backup_directory`. The sample targets `pbs-vm` and ZFS. The destination must already exist; **verify the external disk is mounted** (a directory existence check alone cannot establish this). Keep the backup on independent storage with sufficient space.
+2. Create a private `config.toml` from the example that matches your instance: `config/example-config-vm.toml` for a virtual machine, `config/example-config-container.toml` for a container (see commands below), then edit `config.toml`. Set `vm` and `backup_directory`, and adapt `[devices]` to your instance's device names (`incus config show NAME --expanded`). The destination must already exist; **verify the external disk is mounted** (a directory existence check alone cannot establish this). Keep the backup on independent storage with sufficient space.
 3. Check `incus list` and `python3 --version`. Use a single non-clustered local Incus server. Do not change VM devices or profiles, run other VM management operations, or write to attached volumes while backup or restore runs.
 
 ```bash
-cp -n config-example.toml config.toml
+cp -n config/example-config-vm.toml config.toml      # or config/example-config-container.toml
 chmod 600 config.toml
 nano config.toml
 python3 incus_vm_backup.py --config config.toml backup
 ```
 
-The script still defaults to `config.toml` in the current directory. `cp -n` avoids replacing an existing local configuration. If upgrading, retain your existing private `config.toml` and compare it with the example for new settings. The archive contains only the example; never enter real credentials into it.
+The script still defaults to `config.toml` in the current directory. `cp -n` avoids replacing an existing local configuration. If upgrading, retain your existing private `config.toml` and compare it with the examples for new settings; existing configurations keep working unchanged. A private configuration may also live in `config/` (for example `config/config.toml`, used with `--config config/config.toml`); Git ignores it there too. The archive contains only the example; never enter real credentials into it.
 
 Save the configuration as UTF-8 **without** a byte-order mark (BOM); TOML does not allow one, and the utility reports it explicitly. Windows (CRLF) line endings are accepted. `vm` and `backup_directory` are required.
 
 ### Git and private configuration
 
-The root `.gitignore` ignores names beginning with `config` at any depth, except the root `config-example.toml`. Use private files such as `config.toml`, `config-nas.toml`, or `config-pbs.toml` with `--config PATH`. Git ignore rules do not protect files already tracked or secrets in earlier commits. If `config.toml` is already tracked, run `git rm --cached -- config.toml` from the repository root, review `git status`, then commit the removal and ignore rules; the local file is retained. If credentials have ever been committed, rotate them and review repository history. Do not force-add private configs.
+The root `.gitignore` ignores names beginning with `config` at any depth and every file in `config/` except the two `example-config-*.toml` files. Use private files such as `config.toml`, `config-nas.toml`, or `config-pbs.toml` with `--config PATH`. Git ignore rules do not protect files already tracked or secrets in earlier commits. If `config.toml` is already tracked, run `git rm --cached -- config.toml` from the repository root, review `git status`, then commit the removal and ignore rules; the local file is retained. If credentials have ever been committed, rotate them and review repository history. Do not force-add private configs.
 
 The VM is stopped gracefully if running, exported, then restarted if it was running originally. An export error also triggers an attempt to restart the VM. A stopped VM stays stopped. No force-stop command is used. Incus shutdown/timeout behavior depends on the guest and server. A host crash, SIGKILL, lost Incus access or failed start can leave the VM stopped; check its status after an error. A failed backup is marked `.partial`, not automatically deleted. Checksums are calculated after the restart to minimize downtime. A lock prevents simultaneous operations using the same configured destination directory, not other Incus tools or different backup directories.
 
@@ -151,7 +169,7 @@ Killing the incus client does not cancel a stop that Incus has already begun. If
 
 If the console disappears (a closed pipe such as `| tee` being killed, or a hung-up terminal), console output is discarded from then on, so cleanup and the VM restart still happen; disk logs, if enabled, continue. An interruption that arrives after the operation has completed, while notifications are still being sent, does not turn a completed backup into a failure.
 
-Temporary host folder snapshots are removed during cleanup; if that is interrupted or fails, the exact removal command is printed. A SIGKILL, host crash or power loss cannot be handled and can still leave the instance stopped or a temporary snapshot (named `incus-vm-backup-…`) behind.
+Temporary host folder snapshots are removed during cleanup; if that is interrupted or fails, the exact removal command is printed. An empty `oidctokens/` folder may appear in the folder the job runs from: the `incus` client creates it (observed with Incus 6.0.0, also with `HOME` set). It is harmless, contains no data from this utility, and is ignored by Git. A SIGKILL, host crash or power loss cannot be handled and can still leave the instance stopped or a temporary snapshot (named `incus-vm-backup-…`) behind.
 
 ### Shared custom volumes
 
@@ -284,7 +302,7 @@ If logs are enabled, `log` and `error_log` fields contain their local paths. Err
 
 ### Home Assistant MQTT (automation and live preview)
 
-The optional HA mode uses `mqtt_reporting.py` from the MQTT job template. Keep it next to the main script. It provides a typed, non-retained completion JSON and independent live MQTT Discovery, without custom HA cards or integrations. Install Paho as above and configure the Home Assistant MQTT integration with the same broker. Edit the existing `[mqtt]` table in your private `config.toml` (do not create a second table):
+The optional HA mode uses `incus_vm_backup/mqtt_reporting.py` from the MQTT job template, inside the application package. It provides a typed, non-retained completion JSON and independent live MQTT Discovery, without custom HA cards or integrations. Install Paho as above and configure the Home Assistant MQTT integration with the same broker. Edit the existing `[mqtt]` table in your private `config.toml` (do not create a second table):
 
 ```toml
 [mqtt]
@@ -401,7 +419,7 @@ Exit code `0` indicates success, `1` a handled operation failure, and `2` invali
 
 ## Configuration reference
 
-The supplied `config-example.toml` includes every supported setting. Top-level options must precede the notification tables. Only enable features you need.
+Each example in `config/` (`example-config-vm.toml`, `example-config-container.toml`) includes every supported setting, with values suited to that kind of instance. Top-level options must precede the notification tables. Only enable features you need.
 
 | Key | Meaning |
 | --- | --- |
@@ -463,8 +481,10 @@ The supplied `config-example.toml` includes every supported setting. Top-level o
 python3 -B incus_vm_backup.py --version
 python3 -B incus_vm_backup.py --help
 python3 -B incus_vm_backup.py restore --help
-python3 -B -m unittest discover -v
+python3 -B -m unittest discover -s tests -v
 ```
+
+Run the tests from the project folder; a single module also runs on its own, for example `python3 -B tests/test_cli.py`.
 
 These tests simulate Incus and notification endpoints (some run the real CLI as a child process against a fake `incus` executable). They do not contact Incus, a broker or a mail system.
 
