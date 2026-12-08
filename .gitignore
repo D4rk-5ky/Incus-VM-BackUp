@@ -1,0 +1,43 @@
+# Private configuration files and directories (at any depth).
+config*
+!/config-example.toml
+
+# Python bytecode and caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment, credential and key files.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets/
+
+# Runtime output: logs, locks, PID files, backups, temporary and editor files.
+*.log
+*.err
+*.lock
+*.pid
+*.partial/
+*.tar.gz
+*.tmp
+*.bak
+*.swp
+*~
+
+# Virtual environments, IDE settings, build output and archives.
+.venv/
+venv/
+.tox/
+.idea/
+.vscode/
+build/
+dist/
+*.zip
+
+# Internal audit and verification reports.
+*report.txt

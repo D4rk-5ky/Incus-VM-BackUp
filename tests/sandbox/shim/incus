@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Sandbox-only incus wrapper: presents the sandbox's container as a virtual machine.
+
+The sandbox host may have no KVM, so Incus cannot create a real VM. Every command is
+passed unchanged to the real incus client with exec (same arguments, terminal, signals
+and exit status), except `list --format=json`, whose output is relabelled from
+"container" to "virtual-machine" for instances named PREFIX-vm... only (the sandbox's
+"VM" and copies of it); other sandbox containers stay containers.
+"""
+import json
+import os
+import subprocess
+import sys
+
+REAL = os.environ.get('INCUS_VM_BACKUP_SANDBOX_REAL_INCUS', '/usr/bin/incus')
+PREFIX = os.environ.get('INCUS_VM_BACKUP_SANDBOX_PREFIX', '')
+
+args = sys.argv[1:]
+rest = list(args)
+while rest[:1] in (['--force-local'], ['--project']):
+    rest = rest[2:] if rest[0] == '--project' else rest[1:]
+if PREFIX and rest == ['list', '--format=json']:
+    result = subprocess.run([REAL, *args], stdout=subprocess.PIPE)
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+    items = json.loads(result.stdout)
+    for item in items:
+        if item.get('name', '').startswith(PREFIX + '-vm') and item.get('type') == 'container':
+            item['type'] = 'virtual-machine'
+    sys.stdout.buffer.write(json.dumps(items).encode('utf-8') + b'\n')
+    sys.exit(0)
+os.execv(REAL, [REAL, *args])
