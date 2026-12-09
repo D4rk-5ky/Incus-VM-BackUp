@@ -10,6 +10,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 | `incus_vm_backup/__init__.py` | Package description listing the modules. |
 | `incus_vm_backup/__main__.py` | Same as the launcher for `python3 -m incus_vm_backup`. |
 | `config/example-config-vm.toml`, `config/example-config-container.toml` | Complete example configurations for a VM with a large custom volume and for a container with a host folder. |
+| `ha/` | Home Assistant files: `success-failure-automation.yaml`, `live-preview-card.yaml`, and the example messages `automation-payload-example.json` and `live-preview-payload-example.json` (checked against real output by `tests/test_ha_mqtt.py`). |
 | `tests/` | Offline tests; `tests/support.py` sets up the import path and a neutral configuration. `tests/sandbox/` holds the optional real-service tests. |
 
 ## Production functions in `incus_vm_backup/app.py`
@@ -127,7 +128,7 @@ This is a companion to the source code, not a substitute for reading it. The uti
 | `run_worker_if_requested()` | Private `--mqtt-reporting-worker` invocation reads JSON from stdin as UTF-8 bytes (independent of locale), uses Paho publish.multiple with verified TLS and template QoS, exits 0/1. Not a user-facing application flag. Works with Paho 1.6.x and 2.x. |
 | Module entry | Dispatches worker mode or prints module docstring; standalone worker used by main program. |
 
-`success-failure-automation.yaml` validates the typed completion fields, ignores dry runs, bounds diagnostic text, and calls Pushover. `live-preview-card.yaml` filters devices by manufacturer, selects live or retained state, renders counts/phase/heartbeat/diagnostics and avoids treating known expired newer runs as old successes. The JSON examples illustrate both contracts. `python3 -B mqtt_reporting.py` prints the module documentation; the private worker command is invoked internally only.
+`ha/success-failure-automation.yaml` validates the typed completion fields, ignores dry runs, bounds diagnostic text, and calls Pushover. `ha/live-preview-card.yaml` filters devices by manufacturer, selects live or retained state, renders counts/phase/heartbeat/diagnostics and avoids treating known expired newer runs as old successes. The JSON examples illustrate both contracts. `python3 -B mqtt_reporting.py` prints the module documentation; the private worker command is invoked internally only.
 
 ## Utility commands
 

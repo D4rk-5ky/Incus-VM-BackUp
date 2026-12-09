@@ -24,7 +24,7 @@ from . import host_folders
 from .mqtt_reporting import MQTTReporter
 from contextlib import contextmanager, redirect_stdout, redirect_stderr, ExitStack
 
-VERSION = '0.0.9'
+VERSION = '0.0.10'
 _LOG_FILES = None
 _REPORTER = None
 _REPORT_WARNING = False

@@ -1,4 +1,4 @@
-# Incus VM Backup 0.0.9 — example for a CONTAINER (local Incus server, default project).
+# Incus VM Backup 0.0.10 — example for a CONTAINER (local Incus server, default project).
 # Layout: unprivileged container "example-ct" (isolated UID/GID range) on a "dir" storage pool,
 # a datastore folder on the host bind-mounted into it (disk device "backup-data" whose source is a
 # host directory), and a proxy device "web" for its web interface.

@@ -81,8 +81,8 @@ class CLI(unittest.TestCase):
                                   ('logs/run.err', True), ('.incus-vm-backup.lock', True), ('.venv/bin/python', True),
                                   ('incus-vm-backup-0.0.6.zip', True), ('vm-1.partial/instance.tar.gz', True),
                                   ('secrets/mqtt-password', True), ('verification-report.txt', True),
-                                  ('automation-payload-example.json', False), ('live-preview-payload-example.json', False),
-                                  ('live-preview-card.yaml', False), ('success-failure-automation.yaml', False),
+                                  ('ha/automation-payload-example.json', False), ('ha/live-preview-payload-example.json', False),
+                                  ('ha/live-preview-card.yaml', False), ('ha/success-failure-automation.yaml', False),
                                   ('tests/sandbox/setup.sh', False), ('tests/sandbox/shim/incus', False),
                                   ('tests/sandbox/sendmail-standin', False), ('tests/sandbox/test_sandbox.py', False)]:
                 with self.subTest(path=path):

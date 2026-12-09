@@ -1,6 +1,13 @@
 # Versioning and change history
 
-Current version: **0.0.9**. Each created release increments by 0.0.1; 0.0.99 rolls over to 0.1.0. Keep release names, script version, README and TOML header synchronized. See `PROJECT_RULES.md` for the complete release workflow.
+Current version: **0.0.10**. Each created release increments by 0.0.1; 0.0.99 rolls over to 0.1.0. Keep release names, script version, README and TOML header synchronized. See `PROJECT_RULES.md` for the complete release workflow.
+
+## 0.0.10 — 2026-12-09
+
+Project layout: Home Assistant files moved into `ha/`; behaviour unchanged.
+
+- Moved `success-failure-automation.yaml`, `live-preview-card.yaml`, `automation-payload-example.json` and `live-preview-payload-example.json` into `ha/`. Their contents are unchanged, except the example completion message now shows the current version (it still said 0.0.6 since 0.0.7).
+- README (project layout and Home Assistant setup), code map, project rules, `tests/test_ha_mqtt.py` (example messages read from `ha/`) and `tests/test_cli.py` (ignore rules for `ha/`) updated.
 
 ## 0.0.9 — 2026-12-08
 

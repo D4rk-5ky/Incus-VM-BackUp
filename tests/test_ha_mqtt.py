@@ -111,8 +111,8 @@ class HAReporting(unittest.TestCase):
             self.assertIn('child-diagnostic',r.snapshot()['stderr'])
 
     def test_example_payloads(self):
-        final = json.loads((ROOT/'automation-payload-example.json').read_text())
-        live = json.loads((ROOT/'live-preview-payload-example.json').read_text())
+        final = json.loads((ROOT/'ha'/'automation-payload-example.json').read_text())
+        live = json.loads((ROOT/'ha'/'live-preview-payload-example.json').read_text())
         self.assertEqual(final['status'],'failure'); self.assertIs(final['success'],False)
         self.assertEqual(live['manufacturer'],self.cfg['mqtt']['LiveManufacturer'])
         self.assertEqual(live['progress_percent'],50)
